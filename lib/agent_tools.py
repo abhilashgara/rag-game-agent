@@ -5,7 +5,7 @@ import json
 from typing import List, Dict, Any, Tuple, Optional
 
 from .vector_store import VectorStoreManager
-from .evaluation import EvaluationMetrics
+from .evaluation import EvaluationMetrics, LLMEvaluator, LLMAnswerGenerator
 from .web_search import TavilySearchClient
 
 logger = logging.getLogger(__name__)
@@ -68,34 +68,46 @@ class GameRetriever:
 
 
 class ResultEvaluator:
-    """Tool for evaluating retrieval quality."""
+    """Tool for evaluating retrieval quality using LLM with system prompt."""
 
-    def __init__(self, min_similarity: float = 0.6):
+    def __init__(self, min_similarity: float = 0.6, use_llm: bool = True):
         """
         Initialize result evaluator.
 
         Args:
             min_similarity: Minimum similarity threshold
+            use_llm: Whether to use LLM-based evaluation
         """
         self.evaluator = EvaluationMetrics(min_similarity=min_similarity)
+        self.use_llm = use_llm
+        self.llm_evaluator = LLMEvaluator() if use_llm else None
 
     def evaluate(
         self,
+        query: str,
         results: List[Tuple[str, float, Dict[str, Any]]]
     ) -> Dict[str, Any]:
         """
-        Evaluate retrieval results.
+        Evaluate retrieval results using LLM with system prompt.
 
         Args:
+            query: Original user query
             results: Retrieved results to evaluate
 
         Returns:
             Evaluation metrics dictionary
         """
-        logger.info("📊 Evaluating retrieval quality...")
-        evaluation = self.evaluator.evaluate_retrieval(results)
+        logger.info("📊 Evaluating retrieval quality with LLM...")
 
-        # Log evaluation
+        if self.use_llm and self.llm_evaluator:
+            try:
+                evaluation = self.llm_evaluator.evaluate_retrieval(query, results)
+                logger.info(f"LLM Evaluation: {evaluation}")
+                return evaluation
+            except Exception as e:
+                logger.warning(f"LLM evaluation failed: {e}, falling back to heuristic")
+
+        evaluation = self.evaluator.evaluate_retrieval(results)
         report = self.evaluator.format_evaluation_report(evaluation)
         logger.info(report)
 
@@ -112,7 +124,46 @@ class ResultEvaluator:
         Returns:
             True if should use web search
         """
-        return not evaluation.get("is_good", False)
+        is_relevant = evaluation.get("is_relevant", False)
+        is_good = evaluation.get("is_good", False)
+        return not (is_relevant or is_good)
+
+
+class AnswerGenerator:
+    """Tool for generating final answers using LLM with system prompt."""
+
+    def __init__(self):
+        """Initialize answer generator."""
+        self.generator = LLMAnswerGenerator()
+
+    def generate(
+        self,
+        query: str,
+        local_results: List[Tuple[str, float, Dict[str, Any]]] = None,
+        web_results: List[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """
+        Generate final answer using LLM with system prompt.
+
+        Args:
+            query: User query
+            local_results: Results from local database
+            web_results: Results from web search
+
+        Returns:
+            Dictionary with answer and sources
+        """
+        logger.info("🤖 Generating answer with LLM...")
+        try:
+            result = self.generator.generate_answer(query, local_results, web_results)
+            logger.info("✓ Answer generated successfully")
+            return result
+        except Exception as e:
+            logger.warning(f"Answer generation failed: {e}")
+            return {
+                "answer": "Unable to generate answer",
+                "sources": []
+            }
 
 
 class WebSearchTool:

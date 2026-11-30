@@ -1,7 +1,9 @@
 """Evaluation Metrics - Assess retrieval quality and answer relevance."""
 
 import logging
+import os
 from typing import List, Tuple, Dict, Any
+from anthropic import Anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -124,3 +126,206 @@ class EvaluationMetrics:
             f"  Reason: {evaluation.get('reason', 'Unknown')}"
         ]
         return "\n".join(report)
+
+
+class LLMEvaluator:
+    """Evaluate retrieval quality using Claude LLM with system prompt."""
+
+    def __init__(self, api_key: str = None):
+        """Initialize LLM evaluator with Anthropic API key."""
+        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
+        self.client = Anthropic(api_key=self.api_key)
+
+    def evaluate_retrieval(
+        self,
+        query: str,
+        results: List[Tuple[str, float, Dict[str, Any]]]
+    ) -> Dict[str, Any]:
+        """
+        Evaluate retrieval results using LLM with system prompt.
+
+        Args:
+            query: Original user query
+            results: List of (document, similarity, metadata) tuples
+
+        Returns:
+            Evaluation result with quality assessment
+        """
+        if not results:
+            return {
+                "quality": "poor",
+                "is_relevant": False,
+                "explanation": "No results retrieved",
+                "reasoning": "The search returned no documents"
+            }
+
+        formatted_results = self._format_results_for_eval(results)
+
+        system_prompt = """You are an expert evaluator of document retrieval quality.
+Your task is to assess whether the retrieved results are relevant and sufficient to answer the user's query.
+Provide a JSON response with:
+- quality: "excellent" (highly relevant, comprehensive), "good" (relevant and useful), "poor" (irrelevant or insufficient)
+- is_relevant: boolean indicating if results answer the query
+- explanation: brief explanation of your assessment
+- reasoning: detailed reasoning for your decision"""
+
+        user_message = f"""Query: {query}
+
+Retrieved Results:
+{formatted_results}
+
+Based on these results, evaluate their relevance and quality."""
+
+        message = self.client.messages.create(
+            model="claude-3-5-sonnet-20241022",
+            max_tokens=500,
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_message}]
+        )
+
+        response_text = message.content[0].text
+        logger.info(f"LLM Evaluation: {response_text}")
+
+        try:
+            import json
+            json_start = response_text.find("{")
+            json_end = response_text.rfind("}") + 1
+            if json_start != -1 and json_end > json_start:
+                json_str = response_text[json_start:json_end]
+                evaluation = json.loads(json_str)
+                return evaluation
+        except (json.JSONDecodeError, ValueError) as e:
+            logger.error(f"Failed to parse LLM evaluation response: {e}")
+
+        return {
+            "quality": "good",
+            "is_relevant": True,
+            "explanation": response_text,
+            "reasoning": "Could not parse structured response, using LLM assessment"
+        }
+
+    @staticmethod
+    def _format_results_for_eval(
+        results: List[Tuple[str, float, Dict[str, Any]]]
+    ) -> str:
+        """Format retrieval results for LLM evaluation."""
+        formatted = []
+        for i, (doc, similarity, metadata) in enumerate(results, 1):
+            title = metadata.get("title", "Unknown")
+            developer = metadata.get("developer", "")
+            release = metadata.get("release_date", "")
+            formatted.append(
+                f"{i}. {title} (developer: {developer}, release: {release}, "
+                f"similarity: {similarity:.3f})"
+            )
+        return "\n".join(formatted)
+
+
+class LLMAnswerGenerator:
+    """Generate final answers using Claude LLM with system prompt."""
+
+    def __init__(self, api_key: str = None):
+        """Initialize answer generator with Anthropic API key."""
+        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
+        self.client = Anthropic(api_key=self.api_key)
+
+    def generate_answer(
+        self,
+        query: str,
+        local_results: List[Tuple[str, float, Dict[str, Any]]] = None,
+        web_results: List[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """
+        Generate final answer using LLM with system prompt.
+
+        Args:
+            query: Original user query
+            local_results: Retrieved results from local database
+            web_results: Results from web search fallback
+
+        Returns:
+            Dictionary with answer and sources
+        """
+        system_prompt = """You are a helpful assistant that provides accurate game information.
+Given retrieval results and/or web search results, synthesize a comprehensive answer to the user's query.
+Structure your response as:
+1. A clear, informative answer
+2. List of key facts or details
+3. Any relevant context
+
+Prioritize local database results when available. If using web results, cite them appropriately."""
+
+        formatted_sources = self._format_sources(query, local_results, web_results)
+
+        user_message = f"""Query: {query}
+
+{formatted_sources}
+
+Please provide a comprehensive answer to the user's query based on the available information."""
+
+        message = self.client.messages.create(
+            model="claude-3-5-sonnet-20241022",
+            max_tokens=1000,
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_message}]
+        )
+
+        answer_text = message.content[0].text
+        sources = self._extract_sources(local_results, web_results)
+
+        return {
+            "answer": answer_text,
+            "sources": sources
+        }
+
+    @staticmethod
+    def _format_sources(
+        query: str,
+        local_results: List[Tuple[str, float, Dict[str, Any]]] = None,
+        web_results: List[Dict[str, Any]] = None
+    ) -> str:
+        """Format sources for LLM answer generation."""
+        formatted = []
+
+        if local_results:
+            formatted.append("Local Database Results:")
+            for i, (doc, similarity, metadata) in enumerate(local_results[:3], 1):
+                title = metadata.get("title", "Unknown")
+                developer = metadata.get("developer", "")
+                release = metadata.get("release_date", "")
+                platforms = metadata.get("platforms", [])
+                formatted.append(
+                    f"{i}. {title} (Developer: {developer}, Release: {release}, "
+                    f"Platforms: {', '.join(platforms) if platforms else 'N/A'})"
+                )
+
+        if web_results:
+            formatted.append("\nWeb Search Results:")
+            for i, result in enumerate(web_results[:3], 1):
+                title = result.get("title", "Unknown")
+                snippet = result.get("snippet", "")[:200]
+                url = result.get("url", "")
+                formatted.append(f"{i}. {title}\n   {snippet}\n   Source: {url}")
+
+        return "\n".join(formatted) if formatted else "No results available"
+
+    @staticmethod
+    def _extract_sources(
+        local_results: List[Tuple[str, float, Dict[str, Any]]] = None,
+        web_results: List[Dict[str, Any]] = None
+    ) -> List[str]:
+        """Extract sources from results."""
+        sources = []
+
+        if local_results:
+            for doc, sim, metadata in local_results[:2]:
+                title = metadata.get("title", "Unknown")
+                sources.append(f"Local database: {title}")
+
+        if web_results:
+            for result in web_results[:2]:
+                url = result.get("url", "")
+                if url:
+                    sources.append(url)
+
+        return sources

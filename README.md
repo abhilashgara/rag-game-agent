@@ -1,6 +1,6 @@
 # RAG Game Agent - Retrieval-Augmented Generation Pipeline
 
-A production-quality Retrieval-Augmented Generation (RAG) system that demonstrates semantic search, intelligent evaluation, and web search fallback for game information retrieval.
+A production-quality Retrieval-Augmented Generation (RAG) system that demonstrates semantic search, LLM-based intelligent evaluation, and web search fallback for game information retrieval.
 
 ## Project Overview
 
@@ -12,10 +12,11 @@ This project implements a two-part system:
 - Demonstrates semantic search functionality
 - **Output:** Persistent database at `chromadb/udaplay`
 
-### Part 2: Intelligent Agent (`Udaplay_02_starter_project.ipynb`)
-- Implements a state machine-based agent
+### Part 2: Intelligent Agent with LLM (`Udaplay_02_starter_project.ipynb`)
+- Implements a state machine-based agent with LLM-powered components
 - Retrieves games from vector database
-- Evaluates result quality
+- Evaluates result quality using LLM with system prompt
+- Generates comprehensive answers using LLM with system prompt
 - Falls back to web search when needed
 - Reports clear reasoning and sources
 
@@ -34,8 +35,9 @@ This project implements a two-part system:
                      │
                      ▼
             ┌─────────────────────────┐
-            │  EVALUATE - Quality     │
-            │  Similarity Threshold   │
+            │  EVALUATE - LLM         │
+            │  Quality Assessment     │
+            │  (with system prompt)   │
             └────────┬────────────────┘
                      │
           ┌──────────┴──────────┐
@@ -52,8 +54,15 @@ This project implements a two-part system:
         └──────────┬──────────┘
                    │
                    ▼
+        ┌──────────────────────────┐
+        │  GENERATE - LLM Answer   │
+        │  Synthesis & Sources     │
+        │  (with system prompt)    │
+        └────────┬─────────────────┘
+                 │
+                 ▼
         ┌──────────────────────┐
-        │  ANSWER + SOURCES    │
+        │  RESPONSE + SOURCES  │
         │  Clear Report        │
         └──────────────────────┘
 ```
