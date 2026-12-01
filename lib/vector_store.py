@@ -78,14 +78,23 @@ class VectorStoreManager:
             doc_text = self._create_document_text(game)
 
             # Prepare metadata (store as strings for ChromaDB)
+            # Support both old and new field name formats
+            title = game.get("title") or game.get("Name", "")
+            release = game.get("release_date") or game.get("YearOfRelease", "")
+            developer = game.get("developer", "")
+            publisher = game.get("publisher") or game.get("Publisher", "")
+            platforms = game.get("platform") or game.get("Platform", [])
+            genres = game.get("genre") or game.get("Genre", [])
+            rating = game.get("rating", "")
+
             metadata = {
-                "title": game.get("title", ""),
-                "release_date": game.get("release_date", ""),
-                "developer": game.get("developer", ""),
-                "publisher": game.get("publisher", ""),
-                "platforms": json.dumps(game.get("platform", [])),
-                "genres": json.dumps(game.get("genre", [])),
-                "rating": str(game.get("rating", "")),
+                "title": title,
+                "release_date": release,
+                "developer": developer,
+                "publisher": publisher,
+                "platforms": json.dumps(platforms) if isinstance(platforms, list) else platforms,
+                "genres": json.dumps(genres) if isinstance(genres, list) else genres,
+                "rating": str(rating),
             }
 
             documents.append(doc_text)
@@ -177,6 +186,7 @@ class VectorStoreManager:
     def _create_document_text(game: Dict[str, Any]) -> str:
         """
         Create a text document from game data for embedding.
+        Handles both old format (title, developer, etc.) and new format (Name, YearOfRelease, etc.).
 
         Args:
             game: Game dictionary
@@ -184,16 +194,40 @@ class VectorStoreManager:
         Returns:
             Formatted document text
         """
+        # Support both field name formats
+        name = game.get('title') or game.get('Name', '')
+        year = game.get('release_date') or game.get('YearOfRelease', '')
+        platforms = game.get('platform') or game.get('Platform', [])
+        genres = game.get('genre') or game.get('Genre', [])
+        publisher = game.get('publisher') or game.get('Publisher', '')
+        description = game.get('description') or game.get('Description', '')
+        developer = game.get('developer', '')
+        rating = game.get('rating', '')
+
+        # Ensure platforms and genres are lists
+        if isinstance(platforms, str):
+            platforms = [platforms]
+        if isinstance(genres, str):
+            genres = [genres]
+
         parts = [
-            f"Title: {game.get('title', '')}",
-            f"Release Date: {game.get('release_date', '')}",
-            f"Developer: {game.get('developer', '')}",
-            f"Publisher: {game.get('publisher', '')}",
-            f"Platforms: {', '.join(game.get('platform', []))}",
-            f"Genres: {', '.join(game.get('genre', []))}",
-            f"Rating: {game.get('rating', 'N/A')}",
-            f"Description: {game.get('description', '')}",
+            f"Title: {name}",
+            f"Release Date: {year}",
         ]
+
+        if platforms:
+            parts.append(f"Platforms: {', '.join(platforms)}")
+        if genres:
+            parts.append(f"Genres: {', '.join(genres)}")
+        if publisher:
+            parts.append(f"Publisher: {publisher}")
+        if developer:
+            parts.append(f"Developer: {developer}")
+        if rating:
+            parts.append(f"Rating: {rating}")
+        if description:
+            parts.append(f"Description: {description}")
+
         return "\n".join(parts)
 
     @staticmethod
@@ -221,4 +255,43 @@ class VectorStoreManager:
 
         except Exception as e:
             logger.error(f"Error loading games: {e}")
+            return []
+
+    @staticmethod
+    def load_games_from_folder(folder_path: str = "games") -> List[Dict[str, Any]]:
+        """
+        Load games from individual JSON files in a folder.
+
+        Args:
+            folder_path: Path to folder containing individual game JSON files
+
+        Returns:
+            List of game dictionaries with id field added
+        """
+        try:
+            folder = Path(folder_path)
+            if not folder.exists():
+                logger.error(f"Folder not found: {folder_path}")
+                return []
+
+            games = []
+            json_files = sorted(folder.glob("*.json"))
+
+            for idx, json_file in enumerate(json_files, 1):
+                try:
+                    with open(json_file, "r") as f:
+                        game_data = json.load(f)
+                        # Add id if not present
+                        if "id" not in game_data:
+                            game_data["id"] = idx
+                        games.append(game_data)
+                except Exception as e:
+                    logger.warning(f"Error loading {json_file}: {e}")
+                    continue
+
+            logger.info(f"Loaded {len(games)} games from {folder_path}")
+            return games
+
+        except Exception as e:
+            logger.error(f"Error loading games from folder: {e}")
             return []
