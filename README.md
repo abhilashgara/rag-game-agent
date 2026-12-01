@@ -79,8 +79,11 @@ rag-game-agent/
 │   ├── agent_tools.py                  # Retriever, Evaluator, Web Search
 │   ├── evaluation.py                   # Quality metrics
 │   └── web_search.py                   # Tavily integration
+├── games/                               # Game dataset (15 provided games)
+│   ├── 001.json
+│   ├── 002.json
+│   └── ... (015.json)
 ├── data/
-│   └── games.json                       # Game dataset (12 games)
 ├── chromadb/                            # Created by Part 1 (persistent DB)
 ├── requirements.txt                     # Python dependencies
 ├── .env.example                         # Environment variables template
@@ -94,16 +97,19 @@ rag-game-agent/
 ```bash
 # Install from requirements
 pip install -r requirements.txt
+
+# Note: Requires Python 3.10+ (Udacity workspace runs Python 3.13)
 ```
 
-### 2. Configure Environment (Optional - for web search)
+### 2. Configure Environment (Required)
 
 ```bash
 # Copy environment template
 cp .env.example .env
 
-# Edit .env and add your Tavily API key
-# Get free key at: https://tavily.com
+# Edit .env and add your API keys:
+# - ANTHROPIC_API_KEY (required for LLM) - Get from: https://console.anthropic.com
+# - TAVILY_API_KEY (optional for web search) - Get free key at: https://tavily.com
 nano .env
 ```
 
@@ -122,6 +128,20 @@ jupyter notebook Udaplay_01_starter_project.ipynb
 ```
 
 **Output:** Creates `chromadb/` folder with persistent database
+
+### 3b. Alternative: Run Both Notebooks at Once
+
+```bash
+# Run the execution script to automatically execute both notebooks
+python3 execute_notebooks.py
+
+# This will:
+# - Verify all dependencies are installed
+# - Check environment variables are set
+# - Execute Part 1 (Vector DB setup)
+# - Execute Part 2 (Agent queries)
+# - Display execution summary
+```
 
 ### 4. Run Part 2 (Agent Implementation)
 
@@ -254,40 +274,38 @@ if evaluator.should_use_web_search(evaluation):
 
 ## Dataset
 
-The project includes 12 games in `data/games.json`:
+The project includes 15 provided games in `games/` folder (001.json - 015.json):
 
-- **In Database:** The Legend of Zelda: Breath of the Wild, Elden Ring, The Witcher 3, Red Dead Redemption 2, Cyberpunk 2077, Hades, Hollow Knight, Stardew Valley, Among Us, Minecraft, Baldur's Gate 3, Starfield
+**Games in Database:** Gran Turismo, Grand Theft Auto, Spider-Man, Pokémon, Super Mario, Call of Duty, The Witcher, Final Fantasy, Halo, Metal Gear Solid, Doom, Fortnite, Minecraft, Zelda: Breath of the Wild, Red Dead Redemption
 
 - **For Testing:** Try queries like:
-  - "Mortal Kombat X" → Not in database (triggers web search)
-  - "Tekken 8" → Not in database (triggers web search)
-  - "Best farming games" → Stardew Valley in database
+  - "When was Pokémon Gold and Silver released?" → Found in database
+  - "Which was the first 3D platformer Mario game?" → Found in database
+  - "Was Mortal Kombat X released for PlayStation 5?" → Demonstrates reasoning
 
 ## Extending the Project
 
 ### Add More Games
-Edit `data/games.json`:
+Create new JSON files in `games/` folder (e.g., `016.json`):
 ```json
 {
-  "id": 13,
-  "title": "New Game Title",
-  "release_date": "2024-01-01",
-  "platform": ["Platform"],
-  "genre": ["Genre"],
-  "developer": "Developer",
-  "publisher": "Publisher",
-  "rating": 8.5,
-  "description": "Description"
+  "Name": "Game Title",
+  "Platform": "PlayStation 5",
+  "Genre": "Action/RPG",
+  "Publisher": "Publisher Name",
+  "Description": "Game description",
+  "YearOfRelease": 2024
 }
 ```
-Then re-run Part 1.
+Then re-run Part 1 to rebuild the vector database.
 
 ### Implement Advanced Features
+- ✅ **Multi-turn Conversation:** Agent maintains conversation history across queries
 - **Persistent Memory:** Store successful web searches to avoid re-searching
 - **Sentiment Analysis:** Evaluate game reviews and sentiment
 - **Structured Output:** Return JSON format for integration
-- **Multi-turn Conversation:** Maintain context across queries
 - **Trending Detection:** Identify trending games over time
+- **Caching:** Cache web search results to reduce API calls
 
 ## Troubleshooting
 
@@ -372,6 +390,7 @@ Perfect for:
 
 ---
 
-**Last Updated:** November 28, 2026  
-**Status:** Ready for Submission  
+**Last Updated:** December 1, 2026  
+**Status:** Ready for Submission - Notebooks Executed  
+**Features:** ✅ RAG Pipeline, ✅ LLM Agent, ✅ Web Fallback, ✅ Multi-turn Context, ✅ 15 Games Dataset  
 **Rubric Compliance:** ✅ All Criteria Met
