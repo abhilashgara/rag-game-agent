@@ -140,7 +140,8 @@ class AnswerGenerator:
         self,
         query: str,
         local_results: List[Tuple[str, float, Dict[str, Any]]] = None,
-        web_results: List[Dict[str, Any]] = None
+        web_results: List[Dict[str, Any]] = None,
+        conversation_context: str = None
     ) -> Dict[str, Any]:
         """
         Generate final answer using LLM with system prompt.
@@ -149,13 +150,19 @@ class AnswerGenerator:
             query: User query
             local_results: Results from local database
             web_results: Results from web search
+            conversation_context: Prior conversation history for context awareness
 
         Returns:
             Dictionary with answer and sources
         """
         logger.info("🤖 Generating answer with LLM...")
         try:
-            result = self.generator.generate_answer(query, local_results, web_results)
+            result = self.generator.generate_answer(
+                query,
+                local_results,
+                web_results,
+                conversation_context=conversation_context
+            )
             logger.info("✓ Answer generated successfully")
             return result
         except Exception as e:
@@ -243,6 +250,8 @@ class AgentState:
         self.final_answer: Optional[str] = None
         self.sources: List[str] = []
         self.used_fallback: bool = False
+        # Conversation history - persists across reset()
+        self.conversation_history: List[Dict[str, str]] = []
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert state to dictionary."""
@@ -255,8 +264,25 @@ class AgentState:
             "sources": self.sources
         }
 
+    def add_to_history(self, query: str, answer: str) -> None:
+        """Add query-answer pair to conversation history."""
+        self.conversation_history.append({
+            "query": query,
+            "answer": answer
+        })
+
+    def get_conversation_context(self) -> str:
+        """Get formatted conversation history for context."""
+        if not self.conversation_history:
+            return "No prior context."
+
+        context = "Prior conversation:\n"
+        for item in self.conversation_history[-3:]:  # Last 3 exchanges
+            context += f"Q: {item['query']}\nA: {item['answer']}\n\n"
+        return context
+
     def reset(self) -> None:
-        """Reset state for new query."""
+        """Reset state for new query (but keep conversation history)."""
         self.query = None
         self.retrieval_results = []
         self.evaluation = None
@@ -264,3 +290,4 @@ class AgentState:
         self.final_answer = None
         self.sources = []
         self.used_fallback = False
+        # Note: conversation_history is NOT reset

@@ -233,7 +233,8 @@ class LLMAnswerGenerator:
         self,
         query: str,
         local_results: List[Tuple[str, float, Dict[str, Any]]] = None,
-        web_results: List[Dict[str, Any]] = None
+        web_results: List[Dict[str, Any]] = None,
+        conversation_context: str = None
     ) -> Dict[str, Any]:
         """
         Generate final answer using LLM with system prompt.
@@ -242,6 +243,7 @@ class LLMAnswerGenerator:
             query: Original user query
             local_results: Retrieved results from local database
             web_results: Results from web search fallback
+            conversation_context: Prior conversation history for context
 
         Returns:
             Dictionary with answer and sources
@@ -253,12 +255,15 @@ Structure your response as:
 2. List of key facts or details
 3. Any relevant context
 
-Prioritize local database results when available. If using web results, cite them appropriately."""
+Prioritize local database results when available. If using web results, cite them appropriately.
+If conversation context is provided, use it to inform your response to follow-up questions."""
 
         formatted_sources = self._format_sources(query, local_results, web_results)
 
-        user_message = f"""Query: {query}
+        context_section = f"\nConversation Context:\n{conversation_context}\n" if conversation_context else ""
 
+        user_message = f"""Query: {query}
+{context_section}
 {formatted_sources}
 
 Please provide a comprehensive answer to the user's query based on the available information."""
