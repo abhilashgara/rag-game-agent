@@ -9,6 +9,16 @@ import sys
 import json
 import subprocess
 from pathlib import Path
+
+# =============================================================================
+# SQLite3 Patch (must come before importing chromadb)
+# =============================================================================
+try:
+    import pysqlite3
+    sys.modules['sqlite3'] = pysqlite3
+except ImportError:
+    pass
+
 from dotenv import load_dotenv
 
 # Load environment variables
