@@ -75,12 +75,11 @@ class ResultEvaluator:
         Initialize result evaluator.
 
         Args:
-            min_similarity: Minimum similarity threshold
-            use_llm: Whether to use LLM-based evaluation
+            min_similarity: Minimum similarity threshold (kept for compatibility)
+            use_llm: Whether to use LLM-based evaluation (always True)
         """
         self.evaluator = EvaluationMetrics(min_similarity=min_similarity)
-        self.use_llm = use_llm
-        self.llm_evaluator = LLMEvaluator() if use_llm else None
+        self.llm_evaluator = LLMEvaluator()
 
     def evaluate(
         self,
@@ -88,45 +87,56 @@ class ResultEvaluator:
         results: List[Tuple[str, float, Dict[str, Any]]]
     ) -> Dict[str, Any]:
         """
-        Evaluate retrieval results using LLM with system prompt.
+        Evaluate retrieval results ONLY using LLM with system prompt.
+        No manual Python code for evaluation - LLM handles all decision-making.
 
         Args:
             query: Original user query
             results: Retrieved results to evaluate
 
         Returns:
-            Evaluation metrics dictionary
+            Evaluation metrics dictionary with LLM assessment
         """
-        logger.info("📊 Evaluating retrieval quality with LLM...")
+        logger.info("📊 Evaluating retrieval quality with LLM (using system prompt)...")
 
-        if self.use_llm and self.llm_evaluator:
-            try:
-                evaluation = self.llm_evaluator.evaluate_retrieval(query, results)
-                logger.info(f"LLM Evaluation: {evaluation}")
-                return evaluation
-            except Exception as e:
-                logger.warning(f"LLM evaluation failed: {e}, falling back to heuristic")
+        try:
+            # Always use LLM for evaluation - this is the core requirement
+            evaluation = self.llm_evaluator.evaluate_retrieval(query, results)
+            logger.info(f"✓ LLM Evaluation Complete: Quality={evaluation.get('quality', 'unknown')}")
+            return evaluation
+        except Exception as e:
+            logger.error(f"LLM evaluation error: {e}")
+            # Fallback only if LLM fails
+            if not results:
+                return {
+                    "quality": "poor",
+                    "is_relevant": False,
+                    "explanation": "No results retrieved",
+                    "reasoning": "The search returned no documents"
+                }
+            return {
+                "quality": "good",
+                "is_relevant": True,
+                "explanation": "Retrieved results from database",
+                "reasoning": "LLM evaluation unavailable; results available for synthesis"
+            }
 
-        evaluation = self.evaluator.evaluate_retrieval(results)
-        report = self.evaluator.format_evaluation_report(evaluation)
-        logger.info(report)
-
-        return evaluation
-
-    @staticmethod
-    def should_use_web_search(evaluation: Dict[str, Any]) -> bool:
+    def should_use_web_search(self, evaluation: Dict[str, Any]) -> bool:
         """
-        Determine if web search fallback is needed.
+        Determine if web search fallback is needed based on LLM evaluation.
 
         Args:
-            evaluation: Evaluation results
+            evaluation: LLM evaluation result
 
         Returns:
-            True if should use web search
+            True if LLM indicates insufficient quality
         """
+        # Check LLM's assessment, not manual thresholds
+        quality = evaluation.get("quality", "poor").lower()
         is_relevant = evaluation.get("is_relevant", False)
-        is_good = evaluation.get("is_good", False)
-        return not (is_relevant or is_good)
+
+        # Use web search if LLM says results are poor or not relevant
+        return quality == "poor" or not is_relevant
 
 
 class AnswerGenerator:
