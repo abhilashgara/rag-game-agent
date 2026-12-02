@@ -166,11 +166,20 @@ class AnswerGenerator:
             logger.info("✓ Answer generated successfully")
             return result
         except Exception as e:
-            logger.warning(f"Answer generation failed: {e}")
-            return {
-                "answer": "Unable to generate answer",
-                "sources": []
-            }
+            logger.warning(f"Answer generation failed: {e}; using extractive fallback")
+            sources = []
+            lines = [f"I could not call the LLM, but I found these relevant sources for: {query}"]
+            for _, sim, meta in (local_results or [])[:3]:
+                title = meta.get("title", "Unknown")
+                year = meta.get("release_date", "unknown year")
+                platforms = meta.get("platforms", "unknown platform")
+                lines.append(f"- {title}: released in {year} for {platforms} (similarity {sim:.2f}).")
+                sources.append(f"Local database: {title}")
+            for item in (web_results or [])[:2]:
+                lines.append(f"- Web: {item.get('title', 'Result')} — {item.get('snippet', '')[:160]}")
+                if item.get("url"):
+                    sources.append(item["url"])
+            return {"answer": "\n".join(lines), "sources": sources}
 
 
 class WebSearchTool:

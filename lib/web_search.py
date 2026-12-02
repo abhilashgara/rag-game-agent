@@ -42,7 +42,7 @@ class TavilySearchClient:
         self,
         query: str,
         max_results: int = 5,
-        topic: str = "gaming"
+        topic: str = "general"
     ) -> List[Dict[str, Any]]:
         """
         Search the web using Tavily API.
@@ -50,7 +50,7 @@ class TavilySearchClient:
         Args:
             query: Search query
             max_results: Maximum results to return
-            topic: Search topic (gaming, news, etc.)
+            topic: Search topic (general, news, finance)
 
         Returns:
             List of search results with title, URL, and snippet
@@ -61,7 +61,7 @@ class TavilySearchClient:
 
         try:
             response = self.client.search(
-                query=query,
+                query=f"video game information: {query}",
                 max_results=max_results,
                 topic=topic,
                 include_answer=True
