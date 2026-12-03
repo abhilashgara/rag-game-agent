@@ -63,7 +63,6 @@ class TavilySearchClient:
             response = self.client.search(
                 query=f"video game information: {query}",
                 max_results=max_results,
-                topic=topic,
                 include_answer=True
             )
 

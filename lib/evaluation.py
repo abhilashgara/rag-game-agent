@@ -177,7 +177,7 @@ Retrieved Results:
 Based on these results, evaluate their relevance and quality."""
 
         message = self.client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model=os.getenv("ANTHROPIC_MODEL", "claude-3-haiku-20240307"),
             max_tokens=500,
             system=system_prompt,
             messages=[{"role": "user", "content": user_message}]
@@ -269,7 +269,7 @@ If conversation context is provided, use it to inform your response to follow-up
 Please provide a comprehensive answer to the user's query based on the available information."""
 
         message = self.client.messages.create(
-            model="claude-3-5-sonnet-20241022",
+            model=os.getenv("ANTHROPIC_MODEL", "claude-3-haiku-20240307"),
             max_tokens=1000,
             system=system_prompt,
             messages=[{"role": "user", "content": user_message}]

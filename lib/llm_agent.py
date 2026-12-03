@@ -157,7 +157,7 @@ Please evaluate these results and generate an answer. If you determine web searc
 
         try:
             message = self.client.messages.create(
-                model="claude-3-5-sonnet-20241022",
+                model=os.getenv("ANTHROPIC_MODEL", "claude-3-haiku-20240307"),
                 max_tokens=1000,
                 system=system_prompt,
                 messages=[{"role": "user", "content": user_message}]
@@ -200,7 +200,7 @@ Previous evaluation: {llm_decision.get('evaluation', '')}
 Generate the final answer incorporating both local and web results."""
 
                 message = self.client.messages.create(
-                    model="claude-3-5-sonnet-20241022",
+                    model=os.getenv("ANTHROPIC_MODEL", "claude-3-haiku-20240307"),
                     max_tokens=1000,
                     system=system_prompt,
                     messages=[
